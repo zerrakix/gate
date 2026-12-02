@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZERRAKIX Gate // Enterprise Control Center</title>
+  <style>
+    :root { --bg:#050508; --surface:#0d1018; --border:#1e2235; --text:#f8fafc; --muted:#94a3b8; --purple:#9333ea; --cyan:#06b6d4; --danger:#ef4444; --success:#10b981; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); padding:24px; }
+    .container { max-width:1200px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; padding-bottom:20px; border-bottom:1px solid var(--border); margin-bottom:28px; flex-wrap:wrap; gap:16px; }
+    .title { font-size:1.5rem; font-weight:800; letter-spacing:2px; display:flex; align-items:center; gap:12px; }
+    .dot { width:12px; height:12px; border-radius:50%; background:var(--success); box-shadow:0 0 12px var(--success); }
+    .controls-right { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    button { padding:10px 16px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-weight:600; cursor:pointer; transition:0.2s; }
+    button:hover { border-color:var(--cyan); }
+    button.active-enforce { background:var(--purple); border-color:var(--purple); }
+    button.active-audit { background:var(--cyan); color:#050508; border-color:var(--cyan); }
+    button.btn-stop { background:rgba(239,68,68,0.15); border-color:var(--danger); color:var(--danger); }
+    button.btn-stop:hover { background:var(--danger); color:#fff; }
+    .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:18px; margin-bottom:28px; }
+    .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:22px; }
+    .stat-label { color:var(--muted); font-size:0.85rem; text-transform:uppercase; }
+    .stat-value { font-size:2rem; font-weight:800; margin-top:6px; font-family:monospace; }
+    .cyan { color:var(--cyan); } .red { color:var(--danger); } .green { color:var(--success); }
+    .main-grid { display:grid; grid-template-columns:1fr 2fr; gap:24px; }
+    @media (max-width:900px) { .main-grid { grid-template-columns:1fr; } }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:22px; }
+    .panel h2 { font-size:1.1rem; margin-bottom:16px; color:var(--cyan); }
+    .input-row { display:flex; gap:8px; margin-bottom:16px; }
+    input { flex:1; padding:10px; border-radius:8px; border:1px solid var(--border); background:#07090e; color:var(--text); }
+    .tag-list { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:20px; }
+    .tag { background:#161b29; border:1px solid var(--border); padding:5px 10px; border-radius:6px; font-size:0.85rem; font-family:monospace; display:flex; align-items:center; gap:8px; }
+    .tag span { color:var(--danger); cursor:pointer; font-weight:bold; }
+    table { width:100%; border-collapse:collapse; font-size:0.85rem; font-family:monospace; }
+    th, td { text-align:left; padding:10px; border-bottom:1px solid var(--border); }
+    th { color:var(--muted); }
+    .badge-drop { background:rgba(239,68,68,0.15); color:var(--danger); padding:3px 8px; border-radius:4px; }
+    .badge-audit { background:rgba(6,182,212,0.15); color:var(--cyan); padding:3px 8px; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title"><span class="dot"></span> ZERRAKIX GATE // CONTROL CENTER</div>
+      <div class="controls-right">
+        <button id="btn-enforce" onclick="setMode('ENFORCE')"></button>
+        <button id="btn-audit" onclick="setMode('AUDIT')"></button>
+        <button id="lang-toggle" onclick="toggleLang()">EN</button>
+        <button id="btn-stop" class="btn-stop" onclick="shutdownGate()"></button>
+      </div>
+    </header>
+
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label" id="lbl-inspected"></div><div class="stat-value cyan" id="stat-inspected">0</div></div>
+      <div class="stat-card"><div class="stat-label" id="lbl-dropped"></div><div class="stat-value red" id="stat-dropped">0</div></div>
+      <div class="stat-card"><div class="stat-label" id="lbl-ips"></div><div class="stat-value" id="stat-ips">0</div></div>
+      <div class="stat-card"><div class="stat-label" id="lbl-status"></div><div class="stat-value green" id="stat-mode">ENFORCE</div></div>
+    </div>
+
+    <div class="main-grid">
+      <div class="panel">
+        <h2 id="hdr-rules"></h2>
+        <label id="lbl-block-ip" style="font-size:0.85rem;color:var(--muted);"></label>
+        <div class="input-row"><input id="ip-input" placeholder="185.220.101.4" /><button onclick="addItem('ip')">+</button></div>
+        <div class="tag-list" id="ip-list"></div>
+
+        <label id="lbl-block-app" style="font-size:0.85rem;color:var(--muted);"></label>
+        <div class="input-row"><input id="app-input" placeholder="curl / telnet" /><button onclick="addItem('app')">+</button></div>
+        <div class="tag-list" id="app-list"></div>
+
+        <label id="lbl-allow-port" style="font-size:0.85rem;color:var(--muted);"></label>
+        <div class="input-row"><input id="port-input" type="number" placeholder="8080" /><button onclick="addItem('port')">+</button></div>
+        <div class="tag-list" id="port-list"></div>
+      </div>
+
+      <div class="panel">
+        <h2 id="hdr-events"></h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th id="th-time"></th>
+                <th id="th-action"></th>
+                <th id="th-reason"></th>
+                <th id="th-app"></th>
+                <th id="th-flow"></th>
+              </tr>
+            </thead>
+            <tbody id="events-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const I18N = {
+      de: {
+        enforce: "ENFORCE (Aktiv Blockieren)", audit: "AUDIT (Nur Überwachen)", stop: "Beenden",
+        stoppedMsg: "ZERRAKIX Gate wurde sauber beendet. Du kannst dieses Fenster jetzt schließen.",
+        inspected: "Geprüfte Pakete", dropped: "Blockierte Angriffe", ips: "Gesperrte IPs", status: "Status",
+        rules: "Regeln & Sperrlisten", blockIp: "IP-Adresse sperren:", blockApp: "Anwendung sperren:",
+        allowPort: "Server-Port erlauben:", events: "Live-Sicherheitsereignisse (SIEM)",
+        thTime: "Zeit", thAction: "Aktion", thReason: "Grund", thApp: "App", thFlow: "Quelle → Ziel"
+      },
+      en: {
+        enforce: "ENFORCE (Active Block)", audit: "AUDIT (Monitor Only)", stop: "Shut Down",
+        stoppedMsg: "ZERRAKIX Gate has been shut down safely. You can close this window now.",
+        inspected: "Inspected Packets", dropped: "Blocked Threats", ips: "Blocked IPs", status: "Mode",
+        rules: "Rules & Blocklists", blockIp: "Block IP Address:", blockApp: "Block Application:",
+        allowPort: "Allow Server Port:", events: "Live Security Events (SIEM)",
+        thTime: "Time", thAction: "Action", thReason: "Reason", thApp: "App", thFlow: "Source → Target"
+      }
+    };
+
+    let lang = "de";
+    const token = new URLSearchParams(window.location.search).get("token") || "";
+    let currentConfig = null;
+
+    function applyTranslations() {
+      const t = I18N[lang];
+      document.getElementById("lang-toggle").textContent = (lang === "de") ? "EN" : "DE";
+      document.getElementById("btn-enforce").textContent = t.enforce;
+      document.getElementById("btn-audit").textContent = t.audit;
+      document.getElementById("btn-stop").textContent = t.stop;
+      document.getElementById("lbl-inspected").textContent = t.inspected;
+      document.getElementById("lbl-dropped").textContent = t.dropped;
+      document.getElementById("lbl-ips").textContent = t.ips;
+      document.getElementById("lbl-status").textContent = t.status;
+      document.getElementById("hdr-rules").textContent = t.rules;
+      document.getElementById("lbl-block-ip").textContent = t.blockIp;
+      document.getElementById("lbl-block-app").textContent = t.blockApp;
+      document.getElementById("lbl-allow-port").textContent = t.allowPort;
+      document.getElementById("hdr-events").textContent = t.events;
+      document.getElementById("th-time").textContent = t.thTime;
+      document.getElementById("th-action").textContent = t.thAction;
+      document.getElementById("th-reason").textContent = t.thReason;
+      document.getElementById("th-app").textContent = t.thApp;
+      document.getElementById("th-flow").textContent = t.thFlow;
+    }
+
+    async function toggleLang() {
+      lang = (lang === "de") ? "en" : "de";
+      applyTranslations();
+      if (currentConfig) {
+        currentConfig.language = lang;
+        await api("/api/config", "POST", currentConfig);
+      }
+    }
+
+    async function shutdownGate() {
+      try { await api("/api/shutdown", "POST"); } catch (e) {}
+      document.body.innerHTML = "<div style='display:flex;height:80vh;align-items:center;justify-content:center;font-family:sans-serif;color:#94a3b8;font-size:1.2rem;text-align:center;'>" + I18N[lang].stoppedMsg + "</div>";
+    }
+
+    async function api(path, method = "GET", body = null) {
+      const opts = { method, headers: { "X-Zerrakix-Token": token, "Content-Type": "application/json" } };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(path, opts);
+      return res.json();
+    }
+
+    async function refresh() {
+      const data = await api("/api/status");
+      currentConfig = data.config;
+      if (currentConfig.language && currentConfig.language !== lang) {
+        lang = currentConfig.language;
+        applyTranslations();
+      }
+      document.getElementById("stat-inspected").textContent = data.inspected.toLocaleString();
+      document.getElementById("stat-dropped").textContent = data.dropped.toLocaleString();
+      document.getElementById("stat-ips").textContent = currentConfig.blocked_ips.length;
+      document.getElementById("stat-mode").textContent = currentConfig.mode;
+      document.getElementById("btn-enforce").className = (currentConfig.mode === "ENFORCE") ? "active-enforce" : "";
+      document.getElementById("btn-audit").className = (currentConfig.mode === "AUDIT") ? "active-audit" : "";
+
+      renderTags("ip-list", currentConfig.blocked_ips, "ip");
+      renderTags("app-list", currentConfig.blocked_apps, "app");
+      renderTags("port-list", currentConfig.allowed_inbound_ports, "port");
+
+      document.getElementById("events-table").innerHTML = data.events.map(function(e) {
+        const badgeClass = (e.action === "DROPPED") ? "badge-drop" : "badge-audit";
+        const timeStr = e.timestamp.substring(11, 19);
+        return "<tr><td>" + timeStr + "</td><td><span class='" + badgeClass + "'>" + e.action + "</span></td><td>" + e.reason + "</td><td>" + e.app + "</td><td>" + e.src_ip + ":" + e.src_port + " → " + e.dst_ip + ":" + e.dst_port + "</td></tr>";
+      }).join("");
+    }
+
+    function renderTags(elId, items, type) {
+      document.getElementById(elId).innerHTML = items.map(function(i) {
+        return "<div class='tag'>" + i + " <span onclick=\"removeItem('" + type + "','" + i + "')\">×</span></div>";
+      }).join("");
+    }
+
+    async function setMode(mode) { currentConfig.mode = mode; await api("/api/config", "POST", currentConfig); refresh(); }
+    async function addItem(type) {
+      if (type === "ip") { const v = document.getElementById("ip-input").value.trim(); if (v && !currentConfig.blocked_ips.includes(v)) currentConfig.blocked_ips.push(v); document.getElementById("ip-input").value = ""; }
+      else if (type === "app") { const v = document.getElementById("app-input").value.trim(); if (v && !currentConfig.blocked_apps.includes(v)) currentConfig.blocked_apps.push(v); document.getElementById("app-input").value = ""; }
+      else if (type === "port") { const v = parseInt(document.getElementById("port-input").value); if (v && !currentConfig.allowed_inbound_ports.includes(v)) currentConfig.allowed_inbound_ports.push(v); document.getElementById("port-input").value = ""; }
+      await api("/api/config", "POST", currentConfig); refresh();
+    }
+    async function removeItem(type, val) {
+      if (type === "ip") currentConfig.blocked_ips = currentConfig.blocked_ips.filter(function(x) { return x !== val; });
+      if (type === "app") currentConfig.blocked_apps = currentConfig.blocked_apps.filter(function(x) { return x !== val; });
+      if (type === "port") currentConfig.allowed_inbound_ports = currentConfig.allowed_inbound_ports.filter(function(x) { return x != val; });
+      await api("/api/config", "POST", currentConfig); refresh();
+    }
+
+    applyTranslations();
+    refresh();
+    setInterval(refresh, 1500);
+  </script>
+</body>
+</html>
