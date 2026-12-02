@@ -17,7 +17,7 @@ self_update = { version = "0.41", default-features = false, features = ["rustls"
 nfq = "0.2.5"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windivert = "0.6.0"
+windivert = { version = "0.6.0", features = ["vendored"] }
 
 [profile.release]
 opt-level = 3
